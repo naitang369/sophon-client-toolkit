@@ -69,8 +69,8 @@
 
 ### 玩家：下载现成包
 
-到 [Releases](https://github.com/naitang369/sophon-client-toolkit/releases) 下载 zip，解压后双击 **`ClientDiffDemo.exe`**（界面标题：原神客户端工具）即可。  
-发布包为 **自包含单文件**，一般 **不必再装 .NET**。
+到 [Releases](https://github.com/naitang369/sophon-client-toolkit/releases) 下载 zip，解压后双击 **`ClientDiffDemo.exe`** 即可。  
+界面只写「客户端工具（非官方）」；《原神》相关说明仅出现在本文档。发布包为 **自包含单文件**，一般 **不必再装 .NET**。
 
 > 不要去点仓库里的 `bin\` 调试输出——那是给开发者编译用的，可能缺运行时。
 

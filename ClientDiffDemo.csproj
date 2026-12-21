@@ -8,9 +8,9 @@
     <RootNamespace>ClientDiffDemo</RootNamespace>
     <AssemblyName>ClientDiffDemo</AssemblyName>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Product>原神客户端工具</Product>
-    <AssemblyTitle>原神客户端工具（非官方）</AssemblyTitle>
-    <Description>Unofficial Genshin Impact client toolkit. Not affiliated with miHoYo / HoYoverse.</Description>
+    <Product>Sophon Client Toolkit</Product>
+    <AssemblyTitle>Sophon Client Toolkit (Unofficial)</AssemblyTitle>
+    <Description>Unofficial community Sophon client toolkit. Not affiliated with miHoYo / HoYoverse.</Description>
     <Version>1.0.0</Version>
   </PropertyGroup>
   <!-- 仅 dotnet publish 时启用：自包含单文件，玩家免装 .NET -->
