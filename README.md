@@ -144,6 +144,20 @@ ClientDiffDemo.exe --repair --game "D:\path\to\client" --to 7.3.0
 
 ---
 
+## 参与（提思路 / 改代码）
+
+别人可以这样参与，不需要你单独开通权限（公开库默认即可）：
+
+| 方式 | 适合 | 入口 |
+|------|------|------|
+| **Discussions** | 只聊思路、建议、用法 | [Discussions](https://github.com/naitang369/sophon-client-toolkit/discussions) |
+| **Issues** | 报 Bug、提功能需求 | [Issues](https://github.com/naitang369/sophon-client-toolkit/issues) |
+| **Pull Request** | 直接改代码并提交合并请求 | Fork 仓库 → 改完提 PR |
+
+你作为仓库主人可以审核：觉得好的合并，不好的关掉或评论。代码贡献默认按 [MIT](LICENSE) 许可。
+
+---
+
 ## 许可证
 
 [MIT](LICENSE)，并附带非官方声明（见 LICENSE 文末）。贡献代码即表示接受相同许可。
