@@ -13,6 +13,13 @@
     <Description>Unofficial community tool. Not affiliated with miHoYo / HoYoverse.</Description>
     <Version>1.0.0</Version>
   </PropertyGroup>
+  <!-- 仅 dotnet publish 时启用：自包含单文件，玩家免装 .NET -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Google.Protobuf" Version="3.34.1" />
     <PackageReference Include="ZstdSharp.Port" Version="0.8.5" />

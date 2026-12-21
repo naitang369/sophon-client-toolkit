@@ -52,20 +52,32 @@
 
 ## 快速开始
 
-### 编译运行
+### 玩家：下载现成包
+
+到 [Releases](https://github.com/naitang369/sophon-client-toolkit/releases) 下载 zip，解压后双击 **`ClientDiffDemo.exe`** 即可。  
+发布包为 **自包含单文件**，一般 **不必再装 .NET**。
+
+> 不要去点仓库里的 `bin\` 调试输出——那是给开发者编译用的，可能缺运行时。
+
+### 开发者：自己编译
 
 ```powershell
 git clone https://github.com/naitang369/sophon-client-toolkit.git
 cd sophon-client-toolkit
+
+# 日常调试（需要本机已装 .NET 8 Desktop）
 dotnet build -c Release
-.\bin\Release\net8.0-windows\ClientDiffDemo.exe
+.\bin\Release\net8.0-windows\win-x64\ClientDiffDemo.exe
+
+# 打给别人用的发布包（推荐）
+.\publish.ps1
+# 产物：.\publish\win-x64\ClientDiffDemo.exe
 ```
 
-### 单文件发布（可选）
+或一行：
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
-.\publish\ClientDiffDemo.exe
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish\win-x64
 ```
 
 ### 命令行修复（可选）
