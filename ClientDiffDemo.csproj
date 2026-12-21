@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>ClientDiffDemo</RootNamespace>
+    <AssemblyName>ClientDiffDemo</AssemblyName>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <Product>Sophon Client Toolkit</Product>
+    <AssemblyTitle>Sophon Client Toolkit (Unofficial)</AssemblyTitle>
+    <Description>Unofficial community tool. Not affiliated with miHoYo / HoYoverse.</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.34.1" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.5" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="bg.jpg" LogicalName="ClientDiffDemo.bg.jpg" />
+  </ItemGroup>
+</Project>

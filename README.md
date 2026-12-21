@@ -1,0 +1,122 @@
+# Sophon Client Toolkit（非官方）
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![.NET](https://img.shields.io/badge/.NET-8.0%20Windows-512BD4)](https://dotnet.microsoft.com/download/dotnet/8.0)
+
+用公开的 Sophon 接口，在 Windows 上做游戏客户端的 **整包下载 / 区服切换 / 版本同步与 MD5 校验**。
+
+> **本项目与 miHoYo / HoYoverse / 原神官方无关，未获授权或背书。**  
+> 商标与游戏资源归其权利人所有。
+
+---
+
+## 免责声明
+
+使用本软件即表示你已阅读并同意：
+
+1. 自行遵守游戏《用户协议》《隐私政策》及所在地法律。
+2. 因下载、修改客户端或违反服务条款导致的账号处罚、设备或法律风险，由你自行承担。
+3. 不得用于商业倒卖客户端、绕过鉴权或其它侵权行为。
+4. 作者不提供、不托管游戏客户端本体；本仓库也不应包含任何游戏资源文件。
+
+首次启动会弹出声明；侧栏标有「非官方」。
+
+---
+
+## 功能概览
+
+| 页面 | 作用 | 说明 |
+|------|------|------|
+| **下载客户端** | 整包下载到新目录 | 不会改你已有安装；开下前检查磁盘空间；支持断点续传与 MD5 校验 |
+| **转服** | 国服 ↔ 国际服 | 版本号不变；首次较慢，之后可走本地缓存 |
+| **更新版本** | 升/降到指定版本 | 对照官方目标清单：升级只补文件；降版本才把多余挪进 `.client-diff-backup`；缺的优先从备份还原，否则下载；下完验 MD5 |
+
+### 更新版本（建议理解）
+
+- **升级**（如 7.2 → 7.3）：不删多余文件，只下载缺少或 MD5 不对的文件（接近「只补差」）。
+- **降版本**（如 7.3 → 7.2）：多余文件 **Move 进备份区**（不是永久删除），再下载缺少的。
+- **校验修复**：白屏急救——按目标版清单重下坏文件，不挪多余。
+- **只比对**：只看差多少，不改磁盘。
+
+> 这不是官方启动器的差分补丁链路，而是「同步到目标版完整清单」。
+
+---
+
+## 环境要求
+
+- Windows 10/11 x64
+- [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)（或 SDK，用于自己编译）
+- 足够磁盘空间（整包客户端通常数十 GB 起）
+
+---
+
+## 快速开始
+
+### 编译运行
+
+```powershell
+git clone https://github.com/naitang369/sophon-client-toolkit.git
+cd sophon-client-toolkit
+dotnet build -c Release
+.\bin\Release\net8.0-windows\ClientDiffDemo.exe
+```
+
+### 单文件发布（可选）
+
+```powershell
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+.\publish\ClientDiffDemo.exe
+```
+
+### 命令行修复（可选）
+
+```text
+ClientDiffDemo.exe --repair --game "D:\path\to\client" --to 7.3.0
+```
+
+---
+
+## 使用注意
+
+1. 操作前 **完全关闭游戏**。
+2. 「下载客户端」目录必须是 **空的新位置**，不要填已有客户端目录。
+3. 「更新版本」请选对客户端根目录（含 `YuanShen.exe` 或 `GenshinImpact.exe` 及对应 `*_Data`）。
+4. 公开 CDN 可查版本会随官方下架变化；更早版本常返回 not found。
+5. 备份目录名为 `.client-diff-backup`，在客户端目录下；升回去时工具会优先尝试从中还原。
+
+---
+
+## 仓库内容
+
+**应包含：**
+
+```text
+*.cs  *.csproj  README.md  LICENSE  .gitignore  icon.ico  bg.jpg
+```
+
+**请勿提交：**
+
+- `bin/` `obj/` `publish/` `diff-out/`
+- 日志、个人本机路径
+- 任何游戏客户端 / 资源文件
+
+---
+
+## 技术说明
+
+- UI：WinForms（`net8.0-windows`）
+- 清单：Sophon `getGameBranches` / `getBuild` + protobuf 分块清单
+- 完整性：按文件 MD5 校验（下载后即验 + 收尾终检）
+- 依赖：`Google.Protobuf`、`ZstdSharp.Port`
+
+---
+
+## 许可证
+
+[MIT](LICENSE)，并附带非官方声明（见 LICENSE 文末）。贡献代码即表示接受相同许可。
+
+---
+
+## 致谢与边界
+
+感谢公开协议与社区讨论带来的实现思路。请把本工具当作 **自用便利脚本**，不要当成官方启动器替代品去传播「一键白嫖完整包」类宣传。
