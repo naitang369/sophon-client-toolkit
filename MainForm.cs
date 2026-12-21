@@ -4,7 +4,7 @@ namespace ClientDiffDemo;
 
 internal sealed class MainForm : Form
 {
-    // 官方 Sophon 当前仍可 getBuild 的国服完整客户端（4.1 及更早已下架）。
+    // 公开 Sophon getBuild 目前仍可拉的国服完整客户端（4.1 及更早已下架）。
     private static readonly string[] SophonVersions =
     [
         "7.3.0", "7.2.0", "7.1.0", "7.0.0",
@@ -13,9 +13,13 @@ internal sealed class MainForm : Form
         "4.8.0", "4.7.0", "4.6.0", "4.5.0", "4.4.0", "4.3.0", "4.2.0",
     ];
 
-    private const string VersionRangeNote =
-        "公开 CDN 目前可查询的国服完整包大约是 4.2.0–7.3.0；更早版本接口常返回 not found。" +
-        "本工具非官方，不担保长期可用。";
+    private static string VersionRangeNote =>
+        "可下载版本（国服完整包，公开 CDN）：\n" +
+        "7.x　" + string.Join("、", SophonVersions.Where(v => v.StartsWith("7."))) + "\n" +
+        "6.x　" + string.Join("、", SophonVersions.Where(v => v.StartsWith("6."))) + "\n" +
+        "5.x　" + string.Join("、", SophonVersions.Where(v => v.StartsWith("5."))) + "\n" +
+        "4.x　" + string.Join("、", SophonVersions.Where(v => v.StartsWith("4."))) + "\n" +
+        "共 " + SophonVersions.Length + " 个。4.1.0 及更早已下架（not found）。非官方，不担保长期可用。";
 
     private const string LegalNotice =
         "本程序为非官方社区工具，与 miHoYo / HoYoverse / 原神官方无关，未获其授权或认可。\n\n" +
@@ -688,7 +692,9 @@ internal sealed class MainForm : Form
             "· 更新到目标版本：真正改客户端；下完验 MD5，备份里能还原的优先还原",
             26, 172, 500));
 
-        panel.Controls.Add(HintLabel(VersionRangeNote, 26, 236, 660));
+        panel.Controls.Add(HintLabel(
+            "目标版本可选下表全部版本（与「下载客户端」相同）。4.1 及更早 CDN 已下架。",
+            26, 236, 660));
 
         _compareBtn.Width = 84;
         _compareBtn.Location = new Point(24, 278);
@@ -702,7 +708,8 @@ internal sealed class MainForm : Form
         _tips.SetToolTip(_repairBtn, "白屏/进不去时用：按目标版本 MD5 校验并重下损坏文件，不会因为「多余」去挪文件。");
         _tips.SetToolTip(_applyBtn, "升级：只下载缺少或 MD5 不对的文件。\n降版本：先把多余挪进备份区，再下载缺少的。\n每个文件下完立刻验 MD5。");
         _tips.SetToolTip(_gameBrowseBtn, "选择已安装的游戏客户端根目录（含 YuanShen.exe 或 GenshinImpact.exe）。");
-        _tips.SetToolTip(_toBox, "要对齐到的版本，不必是最新版；升、降都可以。");
+        _tips.SetToolTip(_toBox,
+            "可下载/可同步版本：\n" + string.Join("、", SophonVersions));
 
         page.Controls.Add(panel);
         return page;
@@ -714,7 +721,7 @@ internal sealed class MainForm : Form
             "从官方 CDN 整包下载到新文件夹，不会改你「更新版本」页里的现有客户端。",
             out int top);
 
-        var panel = new SurfacePanel { Location = new Point(40, top), Size = new Size(720, 268) };
+        var panel = new SurfacePanel { Location = new Point(40, top), Size = new Size(720, 360) };
 
         panel.Controls.Add(FieldLabel("要下载的版本", 26, 22, 88, 34));
         _dlVerHost.Location = new Point(118, 22);
@@ -741,11 +748,12 @@ internal sealed class MainForm : Form
 
         panel.Controls.Add(HintLabel(VersionRangeNote, 26, 172, 660));
 
-        _downloadBtn.Location = new Point(panel.Width - 24 - _downloadBtn.Width, 208);
+        _downloadBtn.Location = new Point(panel.Width - 24 - _downloadBtn.Width, 300);
         panel.Controls.Add(_downloadBtn);
 
         _tips.SetToolTip(_downloadBtn, "开始整包下载。目录必须是空的新位置；下完会验 MD5，支持断点续传。");
-        _tips.SetToolTip(_dlVerBox, "默认最新版；可改成列表里任意仍在架的版本。");
+        _tips.SetToolTip(_dlVerBox,
+            "可下载版本（共 " + SophonVersions.Length + " 个）：\n" + string.Join("、", SophonVersions));
         _tips.SetToolTip(_downloadBrowseBtn, "选择下载根路径；工具会自动在旁边生成不冲突的文件夹名。");
 
         page.Controls.Add(panel);
