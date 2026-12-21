@@ -1,11 +1,11 @@
-# Sophon Client Toolkit（非官方）
+# 原神客户端工具（非官方）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-8.0%20Windows-512BD4)](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-用公开的 Sophon 接口，在 Windows 上做游戏客户端的 **整包下载 / 区服切换 / 版本同步与 MD5 校验**。
+面向《原神》PC 客户端的社区小工具：用公开的 Sophon 接口做 **整包下载 / 区服切换 / 版本同步与 MD5 校验**。
 
-> **本项目与 miHoYo / HoYoverse / 原神官方无关，未获授权或背书。**  
+> **本项目与 miHoYo / HoYoverse / 原神官方无关，未获授权或背书。**「原神」等为权利人商标，这里仅作说明用途。  
 > 商标与游戏资源归其权利人所有。
 
 ---
@@ -54,7 +54,7 @@
 
 ### 玩家：下载现成包
 
-到 [Releases](https://github.com/naitang369/sophon-client-toolkit/releases) 下载 zip，解压后双击 **`ClientDiffDemo.exe`** 即可。  
+到 [Releases](https://github.com/naitang369/sophon-client-toolkit/releases) 下载 zip，解压后双击 **`ClientDiffDemo.exe`**（界面标题：原神客户端工具）即可。  
 发布包为 **自包含单文件**，一般 **不必再装 .NET**。
 
 > 不要去点仓库里的 `bin\` 调试输出——那是给开发者编译用的，可能缺运行时。
@@ -131,4 +131,4 @@ ClientDiffDemo.exe --repair --game "D:\path\to\client" --to 7.3.0
 
 ## 致谢与边界
 
-感谢公开协议与社区讨论带来的实现思路。请把本工具当作 **自用便利脚本**，不要当成官方启动器替代品去传播「一键白嫖完整包」类宣传。
+感谢公开协议与社区讨论带来的实现思路。请把本工具当作 **自用便利脚本**，不要当成官方启动器，也不要做「一键白嫖完整包」类宣传。

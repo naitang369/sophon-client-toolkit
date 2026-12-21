@@ -223,7 +223,7 @@ internal sealed class MainForm : Form
 
     public MainForm()
     {
-        Text = "Sophon Client Toolkit（非官方）";
+        Text = "原神客户端工具（非官方）";
         ClientSize = new Size(1140, 730);
         MinimumSize = new Size(1000, 670);
         StartPosition = FormStartPosition.CenterScreen;
@@ -466,7 +466,7 @@ internal sealed class MainForm : Form
 
         _sidebar.Controls.Add(new Label
         {
-            Text = "客户端工具",
+            Text = "原神客户端工具",
             AutoSize = true,
             Location = new Point(60, 22),
             Font = Theme.Ui(11.5f, FontStyle.Bold),
@@ -475,7 +475,7 @@ internal sealed class MainForm : Form
         });
         _sidebar.Controls.Add(new Label
         {
-            Text = "UNOFFICIAL · SOPHON",
+            Text = "非官方 · UNOFFICIAL",
             AutoSize = true,
             Location = new Point(62, 46),
             Font = Theme.Ui(7f),

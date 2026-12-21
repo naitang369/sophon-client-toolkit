@@ -22,7 +22,7 @@ internal class ThemedDialog : Form
         Controls.Add(new BrandMark { Location = new Point(18, 13), Size = new Size(22, 22), BackColor = Theme.Panel });
         Controls.Add(new Label
         {
-            Text = string.IsNullOrWhiteSpace(title) ? "Sophon Client Toolkit" : title,
+            Text = string.IsNullOrWhiteSpace(title) ? "原神客户端工具（非官方）" : title,
             AutoSize = true,
             Location = new Point(48, 14),
             Font = Theme.Ui(10f, FontStyle.Bold),
