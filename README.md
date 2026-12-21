@@ -113,19 +113,25 @@ ClientDiffDemo.exe --repair --game "D:\path\to\client" --to 7.3.0
 
 ---
 
-## 仓库内容
-
-**应包含：**
+## 仓库结构
 
 ```text
-*.cs  *.csproj  README.md  LICENSE  .gitignore  icon.ico  bg.jpg
+├── README.md / LICENSE / .gitignore / publish.ps1   ← 说明与脚本（根目录）
+├── ClientDiffDemo.csproj
+├── assets/          ← 图标、背景图
+│   ├── icon.ico
+│   └── bg.jpg
+└── src/             ← 源码
+    ├── Program.cs
+    ├── DiffEngine.cs
+    ├── Sophon.cs
+    └── UI/
+        ├── MainForm.cs
+        ├── MessageDialog.cs
+        └── Theme.cs
 ```
 
-**请勿提交：**
-
-- `bin/` `obj/` `publish/` `diff-out/`
-- 日志、个人本机路径
-- 任何游戏客户端 / 资源文件
+**请勿提交：** `bin/`、`obj/`、`publish/`、`diff-out/`、日志、个人路径、游戏客户端文件。
 
 ---
 

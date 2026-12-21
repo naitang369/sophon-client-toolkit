@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>ClientDiffDemo</RootNamespace>
     <AssemblyName>ClientDiffDemo</AssemblyName>
-    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationIcon>assets\icon.ico</ApplicationIcon>
     <Product>Sophon Client Toolkit</Product>
     <AssemblyTitle>Sophon Client Toolkit (Unofficial)</AssemblyTitle>
     <Description>Unofficial community Sophon client toolkit. Not affiliated with miHoYo / HoYoverse.</Description>
@@ -25,6 +25,6 @@
     <PackageReference Include="ZstdSharp.Port" Version="0.8.5" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="bg.jpg" LogicalName="ClientDiffDemo.bg.jpg" />
+    <EmbeddedResource Include="assets\bg.jpg" LogicalName="ClientDiffDemo.bg.jpg" />
   </ItemGroup>
 </Project>
