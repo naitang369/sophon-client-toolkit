@@ -16,6 +16,7 @@ internal class ThemedDialog : Form
         BackColor = Theme.Panel;
         ForeColor = Theme.Text;
         Font = Theme.Ui(9.5f);
+        AutoScaleMode = AutoScaleMode.None;
         ClientSize = new Size(width, height);
         DoubleBuffered = true;
 
@@ -36,6 +37,14 @@ internal class ThemedDialog : Form
             Close();
         };
         Controls.Add(CloseBtn);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        float scale = DeviceDpi / 96f;
+        if (Math.Abs(scale - 1f) >= 0.01f)
+            Scale(new SizeF(scale, scale));
     }
 
     protected override void OnLoad(EventArgs e)

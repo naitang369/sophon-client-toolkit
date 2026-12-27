@@ -239,13 +239,29 @@ internal sealed class SidebarNavItem : Button
         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
         g.Clear(Theme.Sidebar);
 
+        int padX = LogicalToDeviceUnits(26);
+        int barW = Math.Max(2, LogicalToDeviceUnits(3));
+        int barPadY = LogicalToDeviceUnits(10);
+        int textW = Math.Max(8, Width - padX - LogicalToDeviceUnits(14));
+        var font = _active ? _fontActive : _fontNormal;
+        bool hasDesc = !string.IsNullOrEmpty(_description);
+        int titleH = TextRenderer.MeasureText(Text, font, new Size(textW, 0),
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Height;
+        int descH = hasDesc
+            ? TextRenderer.MeasureText(_description, _fontDesc, new Size(textW, 0),
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis).Height
+            : 0;
+        int gap = hasDesc ? LogicalToDeviceUnits(2) : 0;
+        int blockH = titleH + gap + descH;
+        int titleY = Math.Max(LogicalToDeviceUnits(8), (Height - blockH) / 2);
+
         bool en = Enabled;
         if (_active && en)
         {
             using var bg = new SolidBrush(Color.FromArgb(0xEC, 0xF1, 0xF9));
             g.FillRectangle(bg, ClientRectangle);
             using var bar = new SolidBrush(Theme.Accent);
-            g.FillRectangle(bar, 0, 14, 3, Height - 28);
+            g.FillRectangle(bar, 0, barPadY, barW, Math.Max(barW, Height - barPadY * 2));
         }
         else if (en && _hover)
         {
@@ -257,16 +273,14 @@ internal sealed class SidebarNavItem : Button
             : _active ? Theme.Accent : _hover ? Theme.Text : Color.FromArgb(0x4A, 0x56, 0x68);
         Color descColor = !en ? Color.FromArgb(0xC4, 0xCB, 0xD4)
             : _active ? Color.FromArgb(0x6A, 0x78, 0x90) : Theme.Muted;
-        var font = _active ? _fontActive : _fontNormal;
-        bool hasDesc = !string.IsNullOrEmpty(_description);
-        int titleY = hasDesc ? 12 : (Height - 22) / 2;
+
         TextRenderer.DrawText(g, Text, font,
-            new Rectangle(26, titleY, Width - 40, 24), titleColor,
+            new Rectangle(padX, titleY, textW, titleH), titleColor,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
         if (hasDesc)
         {
             TextRenderer.DrawText(g, _description, _fontDesc,
-                new Rectangle(26, titleY + 24, Width - 40, 20), descColor,
+                new Rectangle(padX, titleY + titleH + gap, textW, descH), descColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
                 TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
@@ -344,8 +358,9 @@ internal sealed class SurfacePanel : Panel
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         ArtPanel.PaintBehind(this, g);
+        float radius = LogicalToDeviceUnits(Radius);
         var r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using var path = Theme.RoundedRect(r, Radius);
+        using var path = Theme.RoundedRect(r, radius);
         using (var b = new SolidBrush(Theme.Panel)) g.FillPath(b, path);
         using (var p = new Pen(Theme.PanelBorder)) g.DrawPath(p, path);
     }
@@ -356,7 +371,22 @@ internal sealed class ArtPanel : Panel
 {
     public const int HeroHeight = 236;
 
-    public Image? Art { get; set; }
+    public Image? Art
+    {
+        get => _art;
+        set
+        {
+            if (ReferenceEquals(_art, value)) return;
+            _art = value;
+            InvalidateCache();
+            Invalidate();
+        }
+    }
+
+    private Image? _art;
+    private Bitmap? _cache;
+    private Size _cacheSize;
+    private int _cacheDpi;
 
     public ArtPanel()
     {
@@ -365,27 +395,79 @@ internal sealed class ArtPanel : Panel
         BackColor = Theme.Bg;
     }
 
-    protected override void OnPaintBackground(PaintEventArgs e) => PaintArt(e.Graphics, ClientRectangle);
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _cache?.Dispose();
+            _cache = null;
+        }
+        base.Dispose(disposing);
+    }
 
-    private void PaintArt(Graphics g, Rectangle clip)
+    protected override void OnResize(EventArgs eventargs)
+    {
+        InvalidateCache();
+        base.OnResize(eventargs);
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        InvalidateCache();
+        base.OnDpiChangedAfterParent(e);
+    }
+
+    private void InvalidateCache()
+    {
+        _cache?.Dispose();
+        _cache = null;
+        _cacheSize = Size.Empty;
+        _cacheDpi = 0;
+    }
+
+    /// <summary>把原画+渐隐栅格化一次；切页时子控件只贴缓存，避免反复 HighQualityBicubic 卡顿。</summary>
+    private void EnsureCache()
+    {
+        var size = ClientSize;
+        int dpi = DeviceDpi;
+        if (_cache != null && _cacheSize == size && _cacheDpi == dpi) return;
+        InvalidateCache();
+        if (size.Width <= 0 || size.Height <= 0) return;
+
+        _cache = new Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        _cacheSize = size;
+        _cacheDpi = dpi;
+        using var g = Graphics.FromImage(_cache);
+        PaintArt(g, size.Width, size.Height);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        EnsureCache();
+        if (_cache != null)
+            e.Graphics.DrawImageUnscaled(_cache, 0, 0);
+        else
+            PaintArt(e.Graphics, Width, Height);
+    }
+
+    private void PaintArt(Graphics g, int w, int h)
     {
         g.Clear(Theme.Bg);
-        int w = Width, h = Height;
         if (w <= 0 || h <= 0) return;
 
-        int heroH = Math.Min(HeroHeight, h);
+        int heroH = Math.Min(LogicalToDeviceUnits(HeroHeight), h);
         var hero = new Rectangle(0, 0, w, heroH);
 
-        if (Art != null)
+        if (_art != null)
         {
-            float scale = Math.Max((float)w / Art.Width, (float)heroH / Art.Height);
-            float dw = Art.Width * scale, dh = Art.Height * scale;
+            float scale = Math.Max((float)w / _art.Width, (float)heroH / _art.Height);
+            float dw = _art.Width * scale, dh = _art.Height * scale;
             float dx = w - dw;                       // 右对齐
             float dy = (heroH - dh) / 2f;
             var st = g.Save();
             g.SetClip(hero);
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            g.DrawImage(Art, new RectangleF(dx, dy, dw, dh));
+            g.DrawImage(_art, new RectangleF(dx, dy, dw, dh));
             g.Restore(st);
         }
 
@@ -413,7 +495,7 @@ internal sealed class ArtPanel : Panel
         }
 
         // 横幅底部柔和过渡到浅灰底
-        int fade = Math.Min(34, heroH / 4);
+        int fade = Math.Min(LogicalToDeviceUnits(34), heroH / 4);
         using (var vg = new LinearGradientBrush(new Rectangle(0, heroH - fade, w, fade), Color.Transparent, Theme.Bg, 90f))
         {
             var st = g.Save();
@@ -427,10 +509,22 @@ internal sealed class ArtPanel : Panel
     private void PaintInto(Graphics g, Control c, Rectangle clipInControl)
     {
         if (!IsHandleCreated || !c.IsHandleCreated || Width <= 0 || Height <= 0) return;
+        EnsureCache();
         var off = PointToClient(c.PointToScreen(Point.Empty));
+        if (_cache != null)
+        {
+            var dest = clipInControl;
+            var src = new Rectangle(off.X + dest.X, off.Y + dest.Y, dest.Width, dest.Height);
+            src.Intersect(new Rectangle(0, 0, _cache.Width, _cache.Height));
+            if (src.Width <= 0 || src.Height <= 0) return;
+            dest = new Rectangle(dest.X + (src.X - off.X - dest.X), dest.Y + (src.Y - off.Y - dest.Y), src.Width, src.Height);
+            g.DrawImage(_cache, dest, src, GraphicsUnit.Pixel);
+            return;
+        }
+
         var state = g.Save();
-        g.TranslateTransform(off.X, off.Y);
-        PaintArt(g, new Rectangle(clipInControl.X + off.X, clipInControl.Y + off.Y, clipInControl.Width, clipInControl.Height));
+        g.TranslateTransform(-off.X, -off.Y);
+        PaintArt(g, Width, Height);
         g.Restore(state);
     }
 
@@ -517,13 +611,16 @@ internal sealed class InputHost : Panel
     {
         if (_combo == null) return;
         int ph = _combo.PreferredHeight;
-        int x = Math.Max(2, _padLeft - 4);
-        _combo.SetBounds(x, (Height - ph) / 2, Math.Max(10, Width - x - 4), ph);
+        int x = Math.Max(LogicalToDeviceUnits(2), _padLeft - LogicalToDeviceUnits(4));
+        int arrowW = LogicalToDeviceUnits(26);
+        int arrowPad = LogicalToDeviceUnits(4);
+        _combo.SetBounds(x, (Height - ph) / 2, Math.Max(10, Width - x - arrowW - arrowPad), ph);
         // 裁掉系统绘制的 1~2px 边框
-        _combo.Region = new Region(new Rectangle(2, 1, Math.Max(1, _combo.Width - 4), Math.Max(1, _combo.Height - 2)));
+        int inset = Math.Max(1, LogicalToDeviceUnits(2));
+        _combo.Region = new Region(new Rectangle(inset, 1, Math.Max(1, _combo.Width - inset * 2), Math.Max(1, _combo.Height - 2)));
         if (_arrow != null)
         {
-            _arrow.SetBounds(Width - 30, (Height - ph) / 2, 26, ph);
+            _arrow.SetBounds(Width - arrowW - arrowPad, (Height - ph) / 2, arrowW, ph);
             _arrow.BackColor = Theme.Input;
             _arrow.BringToFront();
         }
@@ -691,11 +788,15 @@ internal sealed class DragCaptionFilter : IMessageFilter
         var screen = Control.MousePosition;
         var client = _form.PointToClient(screen);
         if (client.Y < 0 || client.X < 0) return false;
-        if (client.Y >= 64) return false;
-        if (client.X >= _form.ClientSize.Width - 100) return false;
+        int captionH = _form.LogicalToDeviceUnits(64);
+        int chromeRight = _form.LogicalToDeviceUnits(100);
+        int sidebarW = _form.LogicalToDeviceUnits(210);
+        int navTop = _form.LogicalToDeviceUnits(120);
+        if (client.Y >= captionH) return false;
+        if (client.X >= _form.ClientSize.Width - chromeRight) return false;
 
-        // 侧栏导航条目在 y≥120，顶栏品牌区可拖
-        if (client.X < 210 && client.Y >= 120) return false;
+        // 侧栏导航条目在 navTop 以下，顶栏品牌区可拖
+        if (client.X < sidebarW && client.Y >= navTop) return false;
 
         var hit = DeepHitTest(_form, client);
         if (IsInteractive(hit)) return false;

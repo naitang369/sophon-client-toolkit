@@ -175,6 +175,14 @@ internal sealed class MainForm : Form
     };
     private readonly PillButton _toOsBtn = new("转国际服", PillKind.Primary, 168, 46) { ShowPlayIcon = true };
     private readonly PillButton _toCnBtn = new("转回国服", PillKind.Secondary, 152, 40);
+    private SurfacePanel? _switchCard;
+    private Label? _switchCdnHint;
+    private SurfacePanel? _downloadCard;
+    private Label? _downloadVersionHint;
+    private Label? _voiceFieldLabel;
+    private SurfacePanel? _diffCard;
+    private Label? _diffHintOps;
+    private Label? _diffHintVersions;
     private DiffEngine.GameRegion? _switchCurrentRegion;
 
     // —— 底部状态栏 / 日志抽屉 ——
@@ -235,8 +243,9 @@ internal sealed class MainForm : Form
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
         Font = Theme.Ui(9.5f);
-        AutoScaleDimensions = new SizeF(96f, 96f);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        // 点阵布局按 96DPI 设计。AutoScaleMode.Dpi 会把「已经按 DPI 渲染的字体」再乘一次，
+        // 导致 150%/200% 下卡片盖住标题、控件互相叠加。改为手动只缩放坐标/尺寸。
+        AutoScaleMode = AutoScaleMode.None;
         DoubleBuffered = true;
 
         FillVersionCombo(_toBox, "7.2.0");
@@ -319,23 +328,145 @@ internal sealed class MainForm : Form
     private const int PageSwitch = 1;
     private const int PageDiff = 2;
 
+    /// <summary>已应用到控件树的缩放（相对 96DPI）。</summary>
+    private float _layoutScale = 1f;
+
+    private int Sx(int px96) => LogicalToDeviceUnits(px96);
+
+    /// <summary>
+    /// 按当前监视器 DPI 等比缩放整棵控件树（只动 Location/Size，不动 Font）。
+    /// 字体用点大小，系统会按 DPI 正确栅格化，避免 Dpi AutoScale 的双重放大。
+    /// </summary>
+    private void SyncDpiScale()
+    {
+        float target = DeviceDpi / 96f;
+        if (target < 0.5f) target = 1f;
+        float delta = target / _layoutScale;
+        if (Math.Abs(delta - 1f) >= 0.01f)
+        {
+            SuspendLayout();
+            Scale(new SizeF(delta, delta));
+            _layoutScale = target;
+            ResumeLayout(true);
+        }
+
+        ApplyDpiLayout();
+        RelayoutPageCards();
+        LayoutAllCards();
+    }
+
+    private void LayoutAllCards()
+    {
+        LayoutDownloadCard();
+        LayoutSwitchCard();
+        LayoutDiffCard();
+    }
+
+    /// <summary>
+    /// 停靠宽高与运行时重排的坐标，用当前 DeviceDpi 的绝对像素对齐。
+    /// </summary>
+    private void ApplyDpiLayout()
+    {
+        _sidebar.Width = Sx(SidebarWidth);
+        _bottomBar.Height = Sx(72);
+        _bar.Height = Math.Max(1, Sx(3));
+        if (_logExpanded)
+            _logDrawer.Height = Sx(LogDrawerHeight);
+
+        // 高 DPI 下副标题容易被裁，导航项略加高
+        int navH = Sx(72);
+        int navStep = Sx(76);
+        int y = Sx(120);
+        foreach (var item in new[] { _navDownload, _navSwitch, _navDiff })
+        {
+            item.Location = new Point(0, y);
+            item.Size = new Size(_sidebar.Width, navH);
+            y += navStep;
+        }
+
+        foreach (var cb in new[] { _toBox, _dlVerBox })
+            cb.ItemHeight = Math.Max(18, Sx(22));
+
+        LayoutChromeButtons();
+        LayoutBottomBar();
+        LayoutSidebarFooter();
+    }
+
+    /// <summary>确保每页白卡片在标题/副标题下方，避免高 DPI 下盖住页头。</summary>
+    private void RelayoutPageCards()
+    {
+        int gapTitle = Sx(8);
+        int gapCard = Sx(16);
+        foreach (var page in _pageViews)
+        {
+            Label? title = null;
+            Label? desc = null;
+            SurfacePanel? card = null;
+            foreach (Control c in page.Controls)
+            {
+                switch (c)
+                {
+                    case SurfacePanel sp:
+                        card = sp;
+                        break;
+                    case Label lb when title is null:
+                        title = lb;
+                        break;
+                    case Label lb when desc is null:
+                        desc = lb;
+                        break;
+                }
+            }
+
+            if (title is null || desc is null || card is null) continue;
+
+            if (desc.Top < title.Bottom + gapTitle)
+                desc.Top = title.Bottom + gapTitle;
+
+            int needTop = desc.Bottom + gapCard;
+            if (card.Top < needTop)
+                card.Top = needTop;
+        }
+    }
+
     private void LayoutChromeButtons()
     {
-        const int btnW = 42;
-        const int gap = 4;
-        const int rightPad = 10;
-        const int topPad = 8;
+        int btnW = Sx(42);
+        int btnH = Sx(28);
+        int gap = Sx(4);
+        int rightPad = Sx(10);
+        int topPad = Sx(8);
+        _closeBtn.Size = new Size(btnW, btnH);
+        _minBtn.Size = new Size(btnW, btnH);
         _closeBtn.Location = new Point(ClientSize.Width - rightPad - btnW, topPad);
         _minBtn.Location = new Point(ClientSize.Width - rightPad - btnW - gap - btnW, topPad);
         _minBtn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         _closeBtn.Anchor = AnchorStyles.Top | AnchorStyles.Right;
     }
 
+    private void LayoutSidebarFooter()
+    {
+        if (_sidebar.Controls.Count < 2) return;
+        var tosLabel = _sidebar.Controls[^1];
+        var verLabel = _sidebar.Controls[^2];
+        if (verLabel is not Label || tosLabel is not Label) return;
+        int x = Sx(26);
+        verLabel.Location = new Point(x, _sidebar.ClientSize.Height - Sx(48));
+        tosLabel.Location = new Point(x, _sidebar.ClientSize.Height - Sx(28));
+    }
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        SyncDpiScale();
         _dragFilter = new DragCaptionFilter(this);
         Application.AddMessageFilter(_dragFilter);
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        SyncDpiScale();
     }
 
     protected override void OnHandleDestroyed(EventArgs e)
@@ -389,7 +520,7 @@ internal sealed class MainForm : Form
                 int x = unchecked((short)(long)m.LParam);
                 int y = unchecked((short)((long)m.LParam >> 16));
                 var pt = PointToClient(new Point(x, y));
-                const int edge = 6;
+                int edge = Sx(6);
                 if (WindowState == FormWindowState.Normal)
                 {
                     bool left = pt.X <= edge, right = pt.X >= ClientSize.Width - edge;
@@ -403,8 +534,8 @@ internal sealed class MainForm : Form
                     if (top) { m.Result = (IntPtr)12; return; }
                     if (bottom) { m.Result = (IntPtr)15; return; }
                 }
-                // 顶部横幅可拖动（子控件未命中时的兜底；主路径见 AttachWindowDrag）
-                if (pt.Y < 148 && pt.X < ClientSize.Width - 100)
+                // 顶部横幅可拖动（子控件未命中时的兜底；主路径见 DragCaptionFilter）
+                if (pt.Y < Sx(148) && pt.X < ClientSize.Width - Sx(100))
                 {
                     m.Result = (IntPtr)2; // HTCAPTION
                     return;
@@ -418,6 +549,7 @@ internal sealed class MainForm : Form
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
+        SyncDpiScale();
     }
 
     protected override void OnShown(EventArgs e)
@@ -498,7 +630,7 @@ internal sealed class MainForm : Form
 
         _sidebar.Controls.Add(new Label
         {
-            Text = "v1.0.0 · 非官方",
+            Text = "v1.0.1 · 非官方",
             AutoSize = true,
             Location = new Point(26, 730 - 54),
             Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
@@ -517,15 +649,8 @@ internal sealed class MainForm : Form
             BackColor = Theme.Sidebar,
         });
 
-        var tosLabel = _sidebar.Controls[^1];
-        var verLabel = _sidebar.Controls[^2];
-        _sidebar.Resize += (_, _) =>
-        {
-            verLabel.Location = new Point(26, _sidebar.ClientSize.Height - 48);
-            tosLabel.Location = new Point(26, _sidebar.ClientSize.Height - 28);
-        };
-        verLabel.Location = new Point(26, _sidebar.ClientSize.Height - 48);
-        tosLabel.Location = new Point(26, _sidebar.ClientSize.Height - 28);
+        _sidebar.Resize += (_, _) => LayoutSidebarFooter();
+        LayoutSidebarFooter();
 
         _sidebar.Paint += (_, e) =>
         {
@@ -565,15 +690,19 @@ internal sealed class MainForm : Form
     {
         int w = _bottomBar.ClientSize.Width;
         if (w <= 0) return;
-        int right = w - 26;
-        _cancelBtn.Location = new Point(right - _cancelBtn.Width, 19);
-        right -= _cancelBtn.Width + 10;
-        _logToggleBtn.Location = new Point(right - _logToggleBtn.Width, 19);
-        right -= _logToggleBtn.Width + 10;
-        _percentLabel.Location = new Point(right - _percentLabel.Width, 13);
-        int labelW = Math.Max(120, _percentLabel.Left - 36 - 18);
+        int right = w - Sx(26);
+        int btnY = Sx(19);
+        int pctY = Sx(13);
+        _cancelBtn.Location = new Point(right - _cancelBtn.Width, btnY);
+        right -= _cancelBtn.Width + Sx(10);
+        _logToggleBtn.Location = new Point(right - _logToggleBtn.Width, btnY);
+        right -= _logToggleBtn.Width + Sx(10);
+        _percentLabel.Location = new Point(right - _percentLabel.Width, pctY);
+        int labelW = Math.Max(Sx(120), _percentLabel.Left - Sx(36) - Sx(18));
         _phaseLabel.Width = labelW;
         _statsLabel.Width = labelW;
+        _phaseLabel.Location = new Point(Sx(36), Sx(12));
+        _statsLabel.Location = new Point(Sx(36), Sx(38));
     }
 
     private void BuildLogDrawer()
@@ -599,7 +728,7 @@ internal sealed class MainForm : Form
 
     // ───────────────────────── 构建三个页面 ─────────────────────────
 
-    /// <summary>页头：大标题 + 一行说明，避免长文叠在卡片上。</summary>
+    /// <summary>页头：大标题 + 一行说明（96DPI 设计坐标；由 SyncDpiScale 统一放大）。</summary>
     private static Panel NewPage(string title, string desc, out int contentTop)
     {
         var page = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
@@ -612,7 +741,7 @@ internal sealed class MainForm : Form
             Font = Theme.Ui(22f, FontStyle.Bold),
             Location = new Point(40, 24),
         });
-        var descLabel = new Label
+        page.Controls.Add(new Label
         {
             Text = desc,
             AutoSize = false,
@@ -622,8 +751,7 @@ internal sealed class MainForm : Form
             Font = Theme.Ui(10f),
             Location = new Point(42, 68),
             TextAlign = ContentAlignment.MiddleLeft,
-        };
-        page.Controls.Add(descLabel);
+        });
         contentTop = 108;
         return page;
     }
@@ -659,6 +787,7 @@ internal sealed class MainForm : Form
             out int top);
 
         var panel = new SurfacePanel { Location = new Point(40, top), Size = new Size(720, 340) };
+        _diffCard = panel;
 
         panel.Controls.Add(FieldLabel("客户端目录", 26, 22));
         _gameHost.Location = new Point(118, 22);
@@ -666,40 +795,34 @@ internal sealed class MainForm : Form
         _gameBrowseBtn.Location = new Point(570, 22);
         panel.Controls.Add(_gameBrowseBtn);
 
-        _detectedLabel.Location = new Point(118, 64);
+        _detectedLabel.AutoSize = true;
         panel.Controls.Add(_detectedLabel);
 
-        _fromVersionCaption.Location = new Point(26, 96);
-        _fromVersionLabel.Location = new Point(26, 116);
-        _versionArrowLabel.Location = new Point(176, 104);
-        _toVersionCaption.Location = new Point(230, 96);
-        _toHost.Location = new Point(230, 120);
-        _toHost.Width = 132;
         panel.Controls.Add(_fromVersionCaption);
         panel.Controls.Add(_fromVersionLabel);
         panel.Controls.Add(_versionArrowLabel);
         panel.Controls.Add(_toVersionCaption);
         panel.Controls.Add(_toHost);
+        _toHost.Width = 132;
 
         panel.Controls.Add(FieldLabel("资源分类", 400, 114, 72, 34));
         _categoryHost.Location = new Point(478, 118);
         _categoryHost.Width = 120;
         panel.Controls.Add(_categoryHost);
 
-        panel.Controls.Add(HintLabel(
+        _diffHintOps = HintLabel(
             "· 只比对：只看差多少，不改文件\n" +
             "· 校验修复：按目标版清单重下坏文件（白屏急救，不挪多余）\n" +
             "· 更新到目标版本：真正改客户端；下完验 MD5，备份里能还原的优先还原",
-            26, 172, 500));
+            26, 172, 500);
+        panel.Controls.Add(_diffHintOps);
 
-        panel.Controls.Add(HintLabel(
+        _diffHintVersions = HintLabel(
             "目标版本可选下表全部版本（与「下载客户端」相同）。4.1 及更早 CDN 已下架。",
-            26, 236, 660));
+            26, 236, 660);
+        panel.Controls.Add(_diffHintVersions);
 
         _compareBtn.Width = 84;
-        _compareBtn.Location = new Point(24, 278);
-        _repairBtn.Location = new Point(114, 278);
-        _applyBtn.Location = new Point(panel.Width - 24 - _applyBtn.Width, 274);
         panel.Controls.Add(_compareBtn);
         panel.Controls.Add(_repairBtn);
         panel.Controls.Add(_applyBtn);
@@ -712,6 +835,8 @@ internal sealed class MainForm : Form
             "可下载/可同步版本：\n" + string.Join("、", SophonVersions));
 
         page.Controls.Add(panel);
+        panel.Resize += (_, _) => LayoutDiffCard();
+        LayoutDiffCard();
         return page;
     }
 
@@ -722,6 +847,7 @@ internal sealed class MainForm : Form
             out int top);
 
         var panel = new SurfacePanel { Location = new Point(40, top), Size = new Size(720, 360) };
+        _downloadCard = panel;
 
         panel.Controls.Add(FieldLabel("要下载的版本", 26, 22, 88, 34));
         _dlVerHost.Location = new Point(118, 22);
@@ -733,22 +859,19 @@ internal sealed class MainForm : Form
         _downloadBrowseBtn.Location = new Point(570, 68);
         panel.Controls.Add(_downloadBrowseBtn);
 
-        _downloadHintLabel.Location = new Point(120, 112);
+        _downloadHintLabel.AutoSize = true;
         panel.Controls.Add(_downloadHintLabel);
 
-        panel.Controls.Add(FieldLabel("语音包", 26, 140, 88, 24));
-        _voiceCn.Location = new Point(118, 140);
-        _voiceEn.Location = new Point(212, 140);
-        _voiceJp.Location = new Point(282, 140);
-        _voiceKr.Location = new Point(352, 140);
+        _voiceFieldLabel = FieldLabel("语音包", 26, 140, 88, 24);
+        panel.Controls.Add(_voiceFieldLabel);
         panel.Controls.Add(_voiceCn);
         panel.Controls.Add(_voiceEn);
         panel.Controls.Add(_voiceJp);
         panel.Controls.Add(_voiceKr);
 
-        panel.Controls.Add(HintLabel(VersionRangeNote, 26, 172, 660));
+        _downloadVersionHint = HintLabel(VersionRangeNote, 26, 172, 660);
+        panel.Controls.Add(_downloadVersionHint);
 
-        _downloadBtn.Location = new Point(panel.Width - 24 - _downloadBtn.Width, 300);
         panel.Controls.Add(_downloadBtn);
 
         _tips.SetToolTip(_downloadBtn, "开始整包下载。目录必须是空的新位置；下完会验 MD5，支持断点续传。");
@@ -757,6 +880,8 @@ internal sealed class MainForm : Form
         _tips.SetToolTip(_downloadBrowseBtn, "选择下载根路径；工具会自动在旁边生成不冲突的文件夹名。");
 
         page.Controls.Add(panel);
+        panel.Resize += (_, _) => LayoutDownloadCard();
+        LayoutDownloadCard();
         return page;
     }
 
@@ -766,7 +891,8 @@ internal sealed class MainForm : Form
             "国服 ↔ 国际服互转，游戏版本号不变。请先完全关闭游戏再操作。",
             out int top);
 
-        var panel = new SurfacePanel { Location = new Point(40, top), Size = new Size(720, 250) };
+        var panel = new SurfacePanel { Location = new Point(40, top), Size = new Size(720, 280) };
+        _switchCard = panel;
 
         panel.Controls.Add(FieldLabel("客户端目录", 26, 22));
         _switchHost.Location = new Point(118, 22);
@@ -774,20 +900,18 @@ internal sealed class MainForm : Form
         _switchBrowseBtn.Location = new Point(570, 22);
         panel.Controls.Add(_switchBrowseBtn);
 
-        _switchDetectLabel.Location = new Point(120, 66);
+        _switchDetectLabel.AutoSize = true;
         panel.Controls.Add(_switchDetectLabel);
-        _switchActionHint.Location = new Point(120, 96);
-        _switchActionHint.MaximumSize = new Size(560, 0);
+        _switchActionHint.AutoSize = true;
         panel.Controls.Add(_switchActionHint);
 
-        panel.Controls.Add(HintLabel(
+        _switchCdnHint = HintLabel(
             "会从官方 CDN 拉取一小批区服专用文件（exe、Data 元数据、APMConfig 等），" +
             "并重命名 YuanShen_Data ↔ GenshinImpact_Data。\n" +
             "每个方向第一次大约几百 MB；之后缓存可复用，同版本再转会快很多。",
-            26, 140, 660));
+            26, 140, 660);
+        panel.Controls.Add(_switchCdnHint);
 
-        _toCnBtn.Location = new Point(panel.Width - 24 - _toOsBtn.Width - 12 - _toCnBtn.Width, 196);
-        _toOsBtn.Location = new Point(panel.Width - 24 - _toOsBtn.Width, 193);
         panel.Controls.Add(_toCnBtn);
         panel.Controls.Add(_toOsBtn);
 
@@ -796,16 +920,204 @@ internal sealed class MainForm : Form
         _tips.SetToolTip(_switchBrowseBtn, "选择要转服的客户端根目录。");
 
         page.Controls.Add(panel);
+        panel.Resize += (_, _) => LayoutSwitchCard();
+        LayoutSwitchCard();
         return page;
+    }
+
+    /// <summary>
+    /// 转服卡片按真实文字高度纵向堆叠，避免高 DPI 下状态行互相遮挡、说明被裁切。
+    /// </summary>
+    private void LayoutSwitchCard()
+    {
+        if (_switchCard is null) return;
+
+        int padX = Sx(26);
+        int padRight = Sx(24);
+        int contentLeft = Sx(118);
+        int gap = Sx(10);
+        int textW = Math.Max(Sx(160), _switchCard.ClientSize.Width - contentLeft - padRight);
+        int fullTextW = Math.Max(Sx(200), _switchCard.ClientSize.Width - padX - padRight);
+
+        int row1Bottom = Math.Max(_switchHost.Bottom, _switchBrowseBtn.Bottom);
+
+        _switchDetectLabel.MaximumSize = new Size(textW, 0);
+        _switchDetectLabel.Location = new Point(contentLeft, row1Bottom + gap);
+        _switchDetectLabel.Size = _switchDetectLabel.PreferredSize;
+
+        _switchActionHint.MaximumSize = new Size(textW, 0);
+        _switchActionHint.Location = new Point(contentLeft, _switchDetectLabel.Bottom + Sx(6));
+        var hintSize = _switchActionHint.PreferredSize;
+        if (hintSize.Height < Sx(16) && string.IsNullOrWhiteSpace(_switchActionHint.Text))
+            hintSize = new Size(textW, 0);
+        _switchActionHint.Size = hintSize;
+
+        int y = Math.Max(_switchDetectLabel.Bottom, _switchActionHint.Bottom) + Sx(14);
+        if (_switchCdnHint is not null)
+        {
+            _switchCdnHint.MaximumSize = new Size(fullTextW, 0);
+            _switchCdnHint.Location = new Point(padX, y);
+            _switchCdnHint.Size = _switchCdnHint.PreferredSize;
+            y = _switchCdnHint.Bottom + Sx(18);
+        }
+
+        _toCnBtn.Location = new Point(
+            _switchCard.ClientSize.Width - padRight - _toOsBtn.Width - Sx(12) - _toCnBtn.Width, y);
+        _toOsBtn.Location = new Point(
+            _switchCard.ClientSize.Width - padRight - _toOsBtn.Width, y);
+
+        int needH = Math.Max(_toOsBtn.Bottom, _toCnBtn.Bottom) + Sx(24);
+        if (_switchCard.Height != needH)
+            _switchCard.Height = needH;
+    }
+
+    private void LayoutDownloadCard()
+    {
+        if (_downloadCard is null) return;
+
+        int padX = Sx(26);
+        int padRight = Sx(24);
+        int contentLeft = Sx(118);
+        int gap = Sx(10);
+        int fullTextW = Math.Max(Sx(200), _downloadCard.ClientSize.Width - padX - padRight);
+
+        int y = Math.Max(_downloadHost.Bottom, _downloadBrowseBtn.Bottom) + Sx(8);
+        _downloadHintLabel.MaximumSize = new Size(fullTextW - (contentLeft - padX), 0);
+        _downloadHintLabel.Location = new Point(contentLeft, y);
+        _downloadHintLabel.Size = _downloadHintLabel.PreferredSize;
+
+        y = _downloadHintLabel.Bottom + gap;
+        if (_voiceFieldLabel is not null)
+        {
+            _voiceFieldLabel.Location = new Point(padX, y);
+            _voiceFieldLabel.Size = new Size(Sx(88), Sx(24));
+        }
+
+        int voiceX = contentLeft;
+        int voiceGap = Sx(12);
+        foreach (var cb in new[] { _voiceCn, _voiceEn, _voiceJp, _voiceKr })
+        {
+            cb.Location = new Point(voiceX, y);
+            cb.Size = cb.PreferredSize;
+            voiceX += cb.Width + voiceGap;
+        }
+
+        int voiceBottom = y;
+        foreach (var cb in new[] { _voiceCn, _voiceEn, _voiceJp, _voiceKr })
+            voiceBottom = Math.Max(voiceBottom, cb.Bottom);
+
+        y = voiceBottom + Sx(14);
+        if (_downloadVersionHint is not null)
+        {
+            _downloadVersionHint.MaximumSize = new Size(fullTextW, 0);
+            _downloadVersionHint.Location = new Point(padX, y);
+            _downloadVersionHint.Size = _downloadVersionHint.PreferredSize;
+            y = _downloadVersionHint.Bottom + Sx(18);
+        }
+
+        _downloadBtn.Location = new Point(
+            _downloadCard.ClientSize.Width - padRight - _downloadBtn.Width, y);
+
+        int needH = _downloadBtn.Bottom + Sx(24);
+        if (_downloadCard.Height != needH)
+            _downloadCard.Height = needH;
+    }
+
+    private void LayoutDiffCard()
+    {
+        if (_diffCard is null) return;
+
+        int padX = Sx(26);
+        int padRight = Sx(24);
+        int contentLeft = Sx(118);
+        int gap = Sx(10);
+        int fullTextW = Math.Max(Sx(200), _diffCard.ClientSize.Width - padX - padRight);
+        int textW = Math.Max(Sx(160), _diffCard.ClientSize.Width - contentLeft - padRight);
+
+        int y = Math.Max(_gameHost.Bottom, _gameBrowseBtn.Bottom) + Sx(8);
+        _detectedLabel.MaximumSize = new Size(textW, 0);
+        _detectedLabel.Location = new Point(contentLeft, y);
+        _detectedLabel.Size = _detectedLabel.PreferredSize;
+
+        y = _detectedLabel.Bottom + Sx(14);
+        _fromVersionCaption.Location = new Point(padX, y);
+        _fromVersionCaption.Size = new Size(Sx(120), Sx(20));
+        _toVersionCaption.Location = new Point(Sx(230), y);
+        _toVersionCaption.Size = new Size(Sx(120), Sx(20));
+
+        y += Sx(20);
+        _fromVersionLabel.Location = new Point(padX, y);
+        _fromVersionLabel.Size = new Size(Sx(140), Sx(36));
+        _versionArrowLabel.Location = new Point(Sx(176), y - Sx(4));
+        _versionArrowLabel.Size = new Size(Sx(36), Sx(56));
+        _toHost.Location = new Point(Sx(230), y + Sx(4));
+        _toHost.Width = Sx(132);
+        _categoryHost.Location = new Point(Sx(478), y + Sx(2));
+        _categoryHost.Width = Sx(120);
+
+        // 「资源分类」标签跟分类框对齐
+        foreach (Control c in _diffCard.Controls)
+        {
+            if (c is Label lb && lb.Text == "资源分类")
+            {
+                lb.Location = new Point(Sx(400), y);
+                lb.Size = new Size(Sx(72), Sx(34));
+                break;
+            }
+        }
+
+        y = Math.Max(Math.Max(_fromVersionLabel.Bottom, _toHost.Bottom), _categoryHost.Bottom) + Sx(16);
+        if (_diffHintOps is not null)
+        {
+            _diffHintOps.MaximumSize = new Size(Math.Min(fullTextW, Sx(500)), 0);
+            _diffHintOps.Location = new Point(padX, y);
+            _diffHintOps.Size = _diffHintOps.PreferredSize;
+            y = _diffHintOps.Bottom + Sx(10);
+        }
+        if (_diffHintVersions is not null)
+        {
+            _diffHintVersions.MaximumSize = new Size(fullTextW, 0);
+            _diffHintVersions.Location = new Point(padX, y);
+            _diffHintVersions.Size = _diffHintVersions.PreferredSize;
+            y = _diffHintVersions.Bottom + Sx(16);
+        }
+
+        _compareBtn.Location = new Point(Sx(24), y);
+        _repairBtn.Location = new Point(Sx(114), y);
+        _applyBtn.Location = new Point(_diffCard.ClientSize.Width - padRight - _applyBtn.Width, y - Sx(4));
+
+        int needH = Math.Max(Math.Max(_compareBtn.Bottom, _repairBtn.Bottom), _applyBtn.Bottom) + Sx(24);
+        if (_diffCard.Height != needH)
+            _diffCard.Height = needH;
     }
 
     private void ShowPage(int index)
     {
-        for (int i = 0; i < _pageViews.Length; i++)
-            _pageViews[i].Visible = i == index;
-        _navDownload.Active = index == PageDownload;
-        _navSwitch.Active = index == PageSwitch;
-        _navDiff.Active = index == PageDiff;
+        SuspendLayout();
+        _mainHost.SuspendLayout();
+        _pages.SuspendLayout();
+        try
+        {
+            for (int i = 0; i < _pageViews.Length; i++)
+                _pageViews[i].Visible = i == index;
+            _navDownload.Active = index == PageDownload;
+            _navSwitch.Active = index == PageSwitch;
+            _navDiff.Active = index == PageDiff;
+
+            // 只重排当前页，避免切页时三张卡片一起改尺寸触发原画反复重绘
+            switch (index)
+            {
+                case PageDownload: LayoutDownloadCard(); break;
+                case PageSwitch: LayoutSwitchCard(); break;
+                case PageDiff: LayoutDiffCard(); break;
+            }
+        }
+        finally
+        {
+            _pages.ResumeLayout(true);
+            _mainHost.ResumeLayout(true);
+            ResumeLayout(true);
+        }
     }
 
     private void WireEvents()
@@ -915,6 +1227,7 @@ internal sealed class MainForm : Form
             _switchDetectLabel.ForeColor = Theme.Danger;
             _switchActionHint.Text = "请先选择有效客户端目录";
             ApplySwitchButtonState(busy: _cts != null);
+            LayoutSwitchCard();
             return;
         }
 
@@ -938,6 +1251,7 @@ internal sealed class MainForm : Form
             _switchDetectLabel.ForeColor = Theme.Warn;
             _switchActionHint.Text = "区服不明，暂不能转服";
             ApplySwitchButtonState(busy: _cts != null);
+            LayoutSwitchCard();
             return;
         }
 
@@ -950,6 +1264,7 @@ internal sealed class MainForm : Form
             ? "已是国际服 →「转国际服」不可用，只能「转回国服」。同版本再转服时，有缓存会很快。"
             : "已是国服 →「转回国服」不可用，只能「转国际服」。同版本再转服时，有缓存会很快。";
         ApplySwitchButtonState(busy: _cts != null);
+        LayoutSwitchCard();
     }
 
     private void ApplySwitchButtonState(bool busy)
@@ -1035,6 +1350,7 @@ internal sealed class MainForm : Form
         {
             _downloadHintLabel.Text = "请填写下载目录";
             _downloadHintLabel.ForeColor = Theme.Danger;
+            LayoutDownloadCard();
             return;
         }
 
@@ -1055,6 +1371,7 @@ internal sealed class MainForm : Form
             string alt = DiffEngine.AllocateFreeDownloadDir(BuildPreferredDownloadDir(toTag == "?" ? SophonVersions[0] : toTag));
             _downloadHintLabel.Text = $"不可用：与「更新版本」页的客户端相同。可改用 {alt}{freeText}";
             _downloadHintLabel.ForeColor = Theme.Danger;
+            LayoutDownloadCard();
             return;
         }
 
@@ -1064,6 +1381,7 @@ internal sealed class MainForm : Form
             string alt = DiffEngine.AllocateFreeDownloadDir(dir);
             _downloadHintLabel.Text = $"不可用：目录已有客户端 {ver}。请换文件夹，或自动用 {alt}{freeText}";
             _downloadHintLabel.ForeColor = Theme.Danger;
+            LayoutDownloadCard();
             return;
         }
 
@@ -1072,6 +1390,7 @@ internal sealed class MainForm : Form
             ? $"将续传到：{dir}{freeText}"
             : $"将全新安装到：{dir}{freeText}";
         _downloadHintLabel.ForeColor = Theme.Success;
+        LayoutDownloadCard();
     }
 
     private string BuildDownloadCategories()
@@ -1095,6 +1414,7 @@ internal sealed class MainForm : Form
             _detectedLabel.Text = "未识别到有效客户端（需要 YuanShen.exe / GenshinImpact.exe 及对应 Data）";
             _detectedLabel.ForeColor = Theme.Danger;
             UpdateResumeHint();
+            LayoutDiffCard();
             return;
         }
         if (!string.Equals(root, _gameBox.Text.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -1109,6 +1429,7 @@ internal sealed class MainForm : Form
             : "已识别客户端 · 版本由安装目录自动读取（与启动器一致，无需手填）";
         _detectedLabel.ForeColor = Theme.Success;
         UpdateResumeHint();
+        LayoutDiffCard();
     }
 
     private void UpdateResumeHint()

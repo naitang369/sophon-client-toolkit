@@ -19,6 +19,8 @@ internal static class Program
             return;
         }
 
+        // 必须在创建窗口前设置；PerMonitorV2 才能在 125%/150%/200% 下正确缩放热区
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
     }
